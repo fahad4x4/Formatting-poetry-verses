@@ -1,105 +1,238 @@
+/* Formatting Poetry Verses — styles
+ * GPL-3.0
+ * Layout: one column, fluid, works from 320px up. No tables, no deprecated
+ * presentational attributes; fonts are declared once (`.poem-font`) so the
+ * preview, the copy box and the measuring probe always agree.
+ */
+
+:root {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --ink: #1f2421;
+  --ink-soft: #5b665f;
+  --line: #35605a;
+  --accent: #2f7d55;
+  --accent-ink: #ffffff;
+  --warn: #8a4b12;
+  --ok: #2f7d55;
+  --poem-bg: #fbfbf9;
+  --radius: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181a;
+    --panel: #1c2225;
+    --ink: #e8ecea;
+    --ink-soft: #a9b5ae;
+    --line: #3f6b62;
+    --accent: #3f9c6d;
+    --accent-ink: #08120d;
+    --warn: #e0a05a;
+    --ok: #6cc79a;
+    --poem-bg: #171d20;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
 
 body {
-  background: #F4F5F7;
+  margin: 0;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
 }
-        #header {
-            background-color: #4caf50;
-            padding: 10px;
-            color: #fff;
-        }
 
-        #poetry-form {
-            margin: 20px auto;
-            width: 70%;
-        }
+.app { max-width: 780px; margin: 0 auto; }
 
-        fieldset {
-  border: 1px solid #35605A;
-  margin: 10px;
-  padding: 10px;
-        }
+.app-head h1 { margin: 0 0 4px; font-size: 1.5rem; }
 
-        legend {
-            font-weight: bold;
-            color: #333;
-            font-size: 1.2em;
-        }
+.hint { margin: 0 0 16px; color: var(--ink-soft); font-size: 0.95rem; }
 
-        textarea {
-            width: 100%;
-            height: 150px;
-            resize: none;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-            padding: 10px;
-            margin-bottom: 10px;
-        }
-
-        button {
-            padding: 10px;
-            background-color: #4caf50;
-            color: #fff;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-
-        button:hover {
-            background-color: #45a049;
-        }
-
-        #preview {
-            text-align: right;
-            border: 2px solid #ddd;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 20px;
-        }
-
-        #output {
-            background-color: #f5f5f5;
-            padding: 20px;
-            border: 2px solid #ddd;
-            border-radius: 10px;
-            text-align: right;
-        }
-
-        #tblPoetry {
-            margin: 20px auto;
-            width: 50%;
-        }
-
-        #tblPoetry table {
-            border-collapse: collapse;
-            width: 100%;
-        }
-
-        #tblPoetry table td {
-            padding: 10px;
-        }
-
-        #tblPoetry table select,
-        #tblPoetry table input {
-            padding: 5px;
-        }
-        
-        label {
-  display: block;
-  margin-bottom: 5px;
-  color: #800000;
-  font-weight: bold;
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
 }
+
+.field { margin-bottom: 14px; }
+
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+
+.opt { font-weight: 400; color: var(--ink-soft); font-size: 0.9em; }
 
 textarea,
-input {
-  width: 70%;
-  padding: 5px;
-  box-sizing: border-box;
-  margin-bottom: 10px;
+input[type="text"],
+select {
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
 }
 
-#subject {
-    width: 100%; /* أو يمكنك تحديد عرض بنسبة مئوية أقل حسب الحاجة */
-    font-size: 14px; /* أو أي حجم مناسب */
-    height: auto; /* للسماح بتحديد ارتفاع تلقائي حسب المحتوى */
+textarea { resize: vertical; }
+
+input[type="text"] { max-width: 100%; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+fieldset.options {
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+fieldset.options legend { font-weight: 700; padding: 0 6px; }
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.control { flex: 1 1 160px; min-width: 140px; }
+
+.control input[type="text"] { width: 100%; }
+
+.control-action { flex: 0 0 auto; }
+
+button {
+  font: inherit;
+  padding: 10px 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+button:hover { border-color: var(--accent); }
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+button.primary:hover { filter: brightness(1.08); }
+
+.panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.panel h2 { margin: 0 0 8px; font-size: 1rem; color: var(--ink-soft); }
+
+/* The poem font: shared by #here, #output and #measure-probe so measurement
+ * and rendering can never disagree. */
+.poem-font {
+  font-family: "Lucida Grande", Tahoma, Verdana, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 2;
+}
+
+#here {
+  min-height: 2.5rem;
+  padding: 8px;
+  background: var(--poem-bg);
+  border-radius: 6px;
+  text-align: center;
+  /* Justified verses must never wrap: wrapping destroys the alignment the
+   * whole tool exists for. Narrow screens scroll instead. */
+  white-space: pre;
+  overflow-x: auto;
+}
+
+#here .poem-title { font-weight: 700; }
+
+#here .poem-poet { color: var(--ink-soft); }
+
+#here .verse { white-space: pre; }
+
+#here .verse-single { text-align: center; }
+
+#here .verse-blank { min-height: 1em; }
+
+#here .separator { padding: 0 0.4em; color: var(--ink-soft); }
+
+#output {
+  background: var(--poem-bg);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.status { margin: 0; font-size: 0.92rem; color: var(--ink-soft); }
+
+.status-ok { color: var(--ok); }
+
+.status-warn { color: var(--warn); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Off-screen measuring probe: visibility (not display) keeps layout, so the
+ * probe always has a measurable width. */
+#measure-host {
+  position: absolute;
+  top: 0;
+  left: -9999px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#measure-probe {
+  display: inline-block;
+  white-space: pre;
+}
+
+.app-foot {
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.app-foot a { color: var(--accent); }
+
+@media (max-width: 420px) {
+  body { padding: 10px; }
+  .app-head h1 { font-size: 1.25rem; }
+  .card { padding: 12px; }
+  .control { flex: 1 1 100%; }
+  .control-action { flex: 1 1 100%; }
+  .control-action button { width: 100%; }
 }
