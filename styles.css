@@ -1,8 +1,43 @@
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/ibm-plex-sans-arabic-arabic-400.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/ibm-plex-sans-arabic-latin-400.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/ibm-plex-sans-arabic-arabic-600.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/ibm-plex-sans-arabic-latin-600.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 /* Formatting Poetry Verses — styles
  * GPL-3.0
- * Layout: one column, fluid, works from 320px up. No tables, no deprecated
- * presentational attributes; fonts are declared once (`.poem-font`) so the
- * preview, the copy box and the measuring probe always agree.
+ *
+ * UI font: IBM Plex Sans Arabic, self-hosted (fonts/) so the page still works
+ * offline. The same family is used for the poem, for the copy box and for the
+ * off-screen measuring probe, so measurement and rendering can never disagree.
+ *
+ * Colour tokens are unchanged from the previous design.
  */
 
 :root {
@@ -17,6 +52,9 @@
   --ok: #2f7d55;
   --poem-bg: #fbfbf9;
   --radius: 8px;
+
+  --font-ui: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+  --font-poem: "IBM Plex Sans Arabic", Tahoma, "Lucida Grande", Verdana, Arial, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -40,85 +78,255 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  padding: 16px;
+  padding: 20px 16px 32px;
   background: var(--bg);
   color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+  font-family: var(--font-ui);
   font-size: 16px;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
-.app { max-width: 780px; margin: 0 auto; }
+.app { max-width: 860px; margin: 0 auto; }
 
-.app-head h1 { margin: 0 0 4px; font-size: 1.5rem; }
+/* ---------------------------------------------------------------- header */
 
-.hint { margin: 0 0 16px; color: var(--ink-soft); font-size: 0.95rem; }
+.app-head { margin-bottom: 18px; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--accent);
+}
+
+.brand-text { flex: 1 1 auto; min-width: 0; }
+
+.brand h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.brand-sub {
+  margin: 2px 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+.version {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.lede {
+  margin: 12px 0 0;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
+.kbd {
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink-soft);
+}
+
+/* ----------------------------------------------------------------- cards */
+
+.steps {
+  display: grid;
+  /* minmax(0, 1fr) + min-width: 0 are required: a grid item's automatic minimum
+   * size is max-content, which made the cards grow to the width of the
+   * (unwrapped) poem and pushed the whole page sideways. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
 
 .card {
+  min-width: 0;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 16px;
+  padding: 18px;
+}
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.card-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.step {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.card-hint {
+  margin: 0;
+  margin-inline-start: auto;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+/* ----------------------------------------------------------------- forms */
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
 }
 
 .field { margin-bottom: 14px; }
+.field:last-child { margin-bottom: 0; }
 
 label { display: block; font-weight: 600; margin-bottom: 6px; }
 
-.opt { font-weight: 400; color: var(--ink-soft); font-size: 0.9em; }
+label .opt { font-weight: 400; color: var(--ink-soft); font-size: 0.88em; }
 
 textarea,
-input[type="text"],
-select {
+input[type="text"] {
   width: 100%;
-  padding: 8px 10px;
-  font: inherit;
+  padding: 10px 12px;
+  font-family: var(--font-ui);
   font-size: 1rem;
+  line-height: 1.55;
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 6px;
 }
 
-textarea { resize: vertical; }
+textarea { resize: vertical; min-height: 2.6rem; }
 
-input[type="text"] { max-width: 100%; }
+#poetry { line-height: 1.9; }
 
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-fieldset.options {
-  margin: 0 0 16px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-fieldset.options legend { font-weight: 700; padding: 0 6px; }
-
-.controls {
+.meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-end;
+  gap: 6px 14px;
+  margin-top: 8px;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  min-height: 1.2em;
 }
 
-.control { flex: 1 1 160px; min-width: 140px; }
+.meta .warn { color: var(--warn); }
 
-.control input[type="text"] { width: 100%; }
+/* ------------------------------------------------------- segmented radio */
 
-.control-action { flex: 0 0 auto; }
+.options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.segment { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+.segment legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.segment-row {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.segment-row input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segment-row label {
+  flex: 1 1 0;
+  margin: 0;
+  padding: 9px 8px;
+  text-align: center;
+  font-weight: 400;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.segment-row label + input + label { border-inline-start: 1px solid var(--line); }
+
+.segment-row input:checked + label {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.segment-row input:focus-visible + label {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+/* --------------------------------------------------------------- actions */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
 
 button {
-  font: inherit;
+  font-family: var(--font-ui);
+  font-size: 1rem;
   padding: 10px 18px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--panel);
   color: var(--ink);
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 button:hover { border-color: var(--accent); }
@@ -127,31 +335,44 @@ button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 button.primary:hover { filter: brightness(1.08); }
 
-.panel {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 12px;
-  margin-bottom: 16px;
+button.ghost { color: var(--ink-soft); }
+
+.actions .kbd-hint {
+  margin: 0;
+  margin-inline-start: auto;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
 }
 
-.panel h2 { margin: 0 0 8px; font-size: 1rem; color: var(--ink-soft); }
+/* ---------------------------------------------------------------- result */
 
-/* The poem font: shared by #here, #output and #measure-probe so measurement
- * and rendering can never disagree. */
-.poem-font {
-  font-family: "Lucida Grande", Tahoma, Verdana, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 2;
+.result-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
+
+.result-head .status {
+  margin: 0;
+  margin-inline-start: auto;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+
+.status-ok { color: var(--ok); }
+.status-warn { color: var(--warn); }
 
 #here {
-  min-height: 2.5rem;
-  padding: 8px;
+  max-width: 100%;
+  min-height: 4rem;
+  padding: 14px 10px;
   background: var(--poem-bg);
   border-radius: 6px;
   text-align: center;
@@ -161,7 +382,13 @@ button.primary:hover { filter: brightness(1.08); }
   overflow-x: auto;
 }
 
-#here .poem-title { font-weight: 700; }
+#here:empty::before {
+  content: "ستظهر القصيدة هنا بعد التنفيذ";
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+#here .poem-title { font-weight: 600; }
 
 #here .poem-poet { color: var(--ink-soft); }
 
@@ -169,34 +396,37 @@ button.primary:hover { filter: brightness(1.08); }
 
 #here .verse-single { text-align: center; }
 
-#here .verse-blank { min-height: 1em; }
+#here .verse-blank { min-height: 0.8em; }
 
-#here .separator { padding: 0 0.4em; color: var(--ink-soft); }
+#here .separator { padding: 0 0.45em; color: var(--ink-soft); }
+
+.output-block { margin-top: 14px; }
 
 #output {
+  font-family: var(--font-poem);
   background: var(--poem-bg);
   white-space: pre;
   overflow-x: auto;
 }
 
-.copy-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: 10px;
+/* The poem font: shared by #here, #output and #measure-probe so measurement
+ * and rendering can never disagree. */
+.poem-font {
+  font-family: var(--font-poem);
+  font-size: 16px;
+  line-height: 2;
 }
 
-.status { margin: 0; font-size: 0.92rem; color: var(--ink-soft); }
+.hint-inline { color: var(--ink-soft); }
 
-.status-ok { color: var(--ok); }
-
-.status-warn { color: var(--warn); }
+/* ------------------------------------------------------------- utilities */
 
 .visually-hidden {
   position: absolute;
-  width: 1px; height: 1px;
-  margin: -1px; padding: 0;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);
   clip-path: inset(50%);
@@ -204,12 +434,17 @@ button.primary:hover { filter: brightness(1.08); }
   border: 0;
 }
 
-/* Off-screen measuring probe: visibility (not display) keeps layout, so the
- * probe always has a measurable width. */
+/* Measuring probe. It must stay laid out (visibility, not display) so it has a
+ * real width, but it must not extend the page: a zero-size overflow:hidden box
+ * clips the paint without touching the probe's layout width, and — unlike
+ * left: -9999px — it adds nothing to the document scroll width. */
 #measure-host {
   position: absolute;
   top: 0;
-  left: -9999px;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
   visibility: hidden;
   pointer-events: none;
 }
@@ -220,19 +455,24 @@ button.primary:hover { filter: brightness(1.08); }
 }
 
 .app-foot {
-  margin-top: 8px;
+  margin-top: 16px;
+  font-size: 0.85rem;
   color: var(--ink-soft);
-  font-size: 0.9rem;
   text-align: center;
 }
 
 .app-foot a { color: var(--accent); }
 
-@media (max-width: 420px) {
-  body { padding: 10px; }
-  .app-head h1 { font-size: 1.25rem; }
-  .card { padding: 12px; }
-  .control { flex: 1 1 100%; }
-  .control-action { flex: 1 1 100%; }
-  .control-action button { width: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+@media (max-width: 640px) {
+  .grid-2 { grid-template-columns: 1fr; }
+  body { padding: 14px 12px 28px; }
+  .card { padding: 14px; }
+  .brand h1 { font-size: 1.25rem; }
+  .card-hint { margin-inline-start: 0; flex-basis: 100%; }
+  .actions .kbd-hint { display: none; }
+  .actions button { flex: 1 1 auto; }
 }
