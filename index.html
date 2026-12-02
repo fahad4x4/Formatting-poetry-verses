@@ -6,90 +6,138 @@
   <meta name="description" content="منسّق أبيات الشعر: أداة عربية تعمل داخل المتصفح لضبط الصدر والعجز بالتطويل أو بالمسافات، مع نتيجة جاهزة للنسخ. Formatting Poetry Verses.">
   <meta name="color-scheme" content="light dark">
   <title>منسّق أبيات الشعر | Formatting Poetry Verses</title>
+  <link rel="preload" href="fonts/ibm-plex-sans-arabic-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-<main class="app">
+<div class="app">
 
   <header class="app-head">
-    <h1>منسّق أبيات الشعر</h1>
-    <p class="hint">افصل شطري البيت بعلامة <bdo dir="ltr">=</bdo>. البيت الذي لا يحتوي عليها يُعامل كشطر واحد.</p>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M5 4v16M19 4v16M9 8h6M9 12h6M9 16h6"/>
+        </svg>
+      </span>
+      <div class="brand-text">
+        <h1>منسّق أبيات الشعر</h1>
+        <p class="brand-sub">Formatting Poetry Verses · ضبط الصدر والعجز على عمود واحد</p>
+      </div>
+      <span class="version">1.2.0</span>
+    </div>
+    <p class="lede">
+      اكتب البيت بشطريه وبينهما <bdo dir="ltr">=</bdo>، وتُمدّ كل الأشطر إلى عرض أطولها.
+      السطر بلا <bdo dir="ltr">=</bdo> يُنسَّق كشطر واحد.
+    </p>
   </header>
 
-  <div class="card" id="poetry-form">
+  <main class="steps">
 
-    <div class="field">
-      <label for="subject">عنوان القصيدة <span class="opt">(اختياري)</span></label>
-      <textarea id="subject" name="subject" rows="1" dir="rtl"></textarea>
-    </div>
+    <!-- 1 · poem ------------------------------------------------------- -->
+    <section class="card" aria-labelledby="step-poem">
+      <div class="card-head">
+        <span class="step" aria-hidden="true">1</span>
+        <h2 id="step-poem">القصيدة</h2>
+        <p class="card-hint">العنوان واسم الشاعر اختياريان</p>
+      </div>
 
-    <div class="field">
-      <label for="poet">اسم الشاعر <span class="opt">(اختياري)</span></label>
-      <input id="poet" name="poet" type="text" size="26" dir="rtl">
-    </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="subject">عنوان القصيدة</label>
+          <textarea id="subject" name="subject" rows="1" dir="rtl"></textarea>
+        </div>
 
-    <div class="field">
-      <label for="poetry">أكتب القصيدة هنا</label>
-      <textarea id="poetry" name="poetry" rows="7" dir="rtl" spellcheck="false"></textarea>
-    </div>
+        <div class="field">
+          <label for="poet">اسم الشاعر</label>
+          <input id="poet" name="poet" type="text" dir="rtl">
+        </div>
+      </div>
 
-    <fieldset class="options">
-      <legend>خيارات التنسيق</legend>
+      <div class="field">
+        <label for="poetry">أكتب القصيدة هنا</label>
+        <textarea id="poetry" name="poetry" rows="7" dir="rtl" spellcheck="false"
+                  placeholder="قفا نبك من ذكرى حبيب ومنزل = بسقط اللوى بين الدخول فحومل"></textarea>
+        <p class="meta" id="meta">
+          <span id="counts"></span>
+          <span id="hint"></span>
+        </p>
+      </div>
+    </section>
 
-      <div class="controls">
-        <div class="control">
-          <label for="separator">الفاصل</label>
+    <!-- 2 · options ---------------------------------------------------- -->
+    <section class="card" aria-labelledby="step-options">
+      <div class="card-head">
+        <span class="step" aria-hidden="true">2</span>
+        <h2 id="step-options">التنسيق</h2>
+        <p class="card-hint">تغيير أي خيار يعيد التنسيق فوراً</p>
+      </div>
+
+      <div class="options-grid">
+
+        <fieldset class="segment" id="layout-group">
+          <legend>الشكل</legend>
+          <div class="segment-row">
+            <input type="radio" name="layout" id="layout-two" value="two" checked>
+            <label for="layout-two">عمودين</label>
+            <input type="radio" name="layout" id="layout-one" value="one">
+            <label for="layout-one">عمود</label>
+          </div>
+        </fieldset>
+
+        <fieldset class="segment" id="mode-group">
+          <legend>كيفية التنسيق</legend>
+          <div class="segment-row">
+            <input type="radio" name="mode" id="mode-extend" value="extend" checked>
+            <label for="mode-extend">كلمات ممتدة</label>
+            <input type="radio" name="mode" id="mode-space" value="space">
+            <label for="mode-space">كلمات متباعدة</label>
+          </div>
+        </fieldset>
+
+        <div class="field">
+          <label for="separator">الفاصل بين الشطرين</label>
           <input id="separator" name="separator" type="text" value="..." size="4" dir="ltr">
         </div>
 
-        <div class="control">
-          <label for="layout">الشكل</label>
-          <select id="layout" name="layout">
-            <option value="two" selected>عمودين</option>
-            <option value="one">عمود</option>
-          </select>
-        </div>
-
-        <div class="control">
-          <label for="mode">كيفية التنسيق</label>
-          <select id="mode" name="mode">
-            <option value="space">كلمات متباعدة</option>
-            <option value="extend" selected>كلمات ممتدة</option>
-          </select>
-        </div>
-
-        <div class="control control-action">
-          <button type="button" id="run" class="primary">تنفيذ</button>
-        </div>
       </div>
-    </fieldset>
 
-    <section class="panel" aria-labelledby="preview-title">
-      <h2 id="preview-title">معاينة</h2>
-      <div id="here" class="poem-font" aria-live="polite" aria-atomic="true"></div>
+      <div class="actions">
+        <button type="button" id="run" class="primary">تنفيذ</button>
+        <button type="button" id="clear" class="ghost">مسح</button>
+        <p class="kbd-hint"><span class="kbd" dir="ltr">Ctrl</span> + <span class="kbd" dir="ltr">Enter</span> للتنفيذ</p>
+      </div>
     </section>
 
-    <section class="panel" aria-labelledby="copy-title">
-      <h2 id="copy-title">إنسخ النص</h2>
-      <label class="visually-hidden" for="output">النص المنسوخ</label>
-      <textarea id="output" class="poem-font" rows="6" dir="rtl" wrap="off" readonly placeholder="سيظهر النص هنا بعد التنفيذ"></textarea>
-      <div class="copy-row">
-        <button type="button" id="copy" class="primary">نسخ</button>
+    <!-- 3 · result ----------------------------------------------------- -->
+    <section class="card" aria-labelledby="step-result">
+      <div class="result-head">
+        <span class="step" aria-hidden="true">3</span>
+        <h2 id="step-result">النتيجة</h2>
+        <button type="button" id="copy" class="primary">نسخ النص</button>
         <p id="copy-status" class="status" role="status" aria-live="polite"></p>
       </div>
+
+      <div id="here" class="poem-font" aria-live="polite" aria-atomic="true"></div>
+
+      <div class="output-block">
+        <label for="output">النص الجاهز للنسخ</label>
+        <textarea id="output" class="poem-font" rows="6" dir="rtl" wrap="off" readonly
+                  placeholder="سيظهر النص هنا بعد التنفيذ"></textarea>
+      </div>
     </section>
 
-  </div>
+  </main>
 
   <footer class="app-foot">
-    <p>الرخصة: GPL-3.0 · <a href="https://github.com/fahad4x4/Formatting-poetry-verses">المستودع على GitHub</a></p>
+    <p>الرخصة: GPL-3.0 · الخط: IBM Plex Sans Arabic (مستضاف محلياً) ·
+      <a href="https://github.com/fahad4x4/Formatting-poetry-verses">المستودع على GitHub</a></p>
   </footer>
 
-</main>
+</div>
 
 <!-- off-screen measuring probe: must carry the same font class as the preview -->
-<div id="measure-host" aria-hidden="true"><span id="measure-probe" class="poem-font">&nbsp;</span></div>
+<div id="measure-host" aria-hidden="true"><span id="measure-probe" class="poem-font">م</span></div>
 
 <script src="copy.js"></script>
 </body>

@@ -176,6 +176,33 @@
 
   function positive(n) { return typeof n === 'number' && isFinite(n) && n > 0; }
 
+  /**
+   * Repeats the estimate, re-measuring the actual result, until it lands within
+   * half a unit. A single arithmetic estimate is not enough: the advance of a
+   * tatweel in context can differ slightly from the probe measurement (IBM Plex
+   * Sans Arabic shapes it at ~1.7px at 16px, so 3% error over 30 insertions is
+   * a visible 2px).
+   */
+  function settle(text, target, measure, unit, build, startCount) {
+    var count = startCount;
+    var best = null;
+    for (var attempt = 0; attempt < 6; attempt++) {
+      var out = build(count);
+      var width = measure(out);
+      var residual = target - width;
+      if (!best || Math.abs(residual) < Math.abs(best.residual)) {
+        best = { text: out, width: width, residual: residual };
+      }
+      if (Math.abs(residual) <= unit / 2) break;
+      var step = Math.round(residual / unit);
+      if (!step) break;
+      var next = count + step;
+      if (next <= 0 || next === count) break;
+      count = next;
+    }
+    return best ? { text: best.text, width: best.width } : null;
+  }
+
   function padByKashida(text, target, base, measure) {
     var slots = slotPositions(text);
     if (!slots.length) return null;
@@ -183,8 +210,9 @@
     if (!positive(unit)) return null;
     var count = Math.round((target - base) / unit);
     if (!isFinite(count) || count <= 0) return null;
-    var out = insertKashida(text, slots, distribute(count, slots.length));
-    return { text: out, width: measure(out) };
+    return settle(text, target, measure, unit, function (n) {
+      return insertKashida(text, slots, distribute(n, slots.length));
+    }, count);
   }
 
   function padBySpace(text, target, base, measure) {
@@ -194,8 +222,9 @@
     if (!positive(unit)) return null;
     var count = Math.round((target - base) / unit);
     if (!isFinite(count) || count <= 0) return null;
-    var out = insertSpaces(text, distribute(count, gaps));
-    return { text: out, width: measure(out) };
+    return settle(text, target, measure, unit, function (n) {
+      return insertSpaces(text, distribute(n, gaps));
+    }, count);
   }
 
   /**
@@ -292,7 +321,7 @@
    * ------------------------------------------------------------------ */
 
   var el = {};
-  var observer = null;
+  var state = { model: null, measure: null, metaTimer: null };
 
   function measureFactory(probe) {
     return function measure(text) {
@@ -304,8 +333,54 @@
     };
   }
 
-  function currentMode() { return el.mode && el.mode.value === 'space' ? 'space' : 'extend'; }
-  function currentLayout() { return el.layout && el.layout.value === 'one' ? 'one' : 'two'; }
+  /** Current value of a radio group, falling back to a <select> if present. */
+  function radioValue(name, fallback) {
+    var checked = document.querySelector('input[name="' + name + '"]:checked');
+    if (checked) return checked.value;
+    var select = document.getElementById(name);
+    if (select && select.value) return select.value;
+    return fallback;
+  }
+
+  function currentMode() { return radioValue('mode', 'extend') === 'space' ? 'space' : 'extend'; }
+  function currentLayout() { return radioValue('layout', 'two') === 'one' ? 'one' : 'two'; }
+
+  function line(cls, text) {
+    var d = document.createElement('div');
+    d.className = cls;
+    d.textContent = text;
+    return d;
+  }
+
+  function span(cls, text) {
+    var s = document.createElement('span');
+    s.className = cls;
+    s.textContent = text;
+    return s;
+  }
+
+  function setStatus(msg, kind) {
+    if (!el.status) return;
+    el.status.textContent = msg || '';
+    el.status.className = 'status' + (kind ? ' status-' + kind : '');
+  }
+
+  /** "3 verses · 3 with a separator · 0 single" + a hint for lines without `=`. */
+  function updateMeta() {
+    var verses = parsePoem(cleanInput(el.poetry.value)).filter(function (v) { return !v.blank; });
+    var paired = 0;
+    for (var i = 0; i < verses.length; i++) if (verses[i].right !== null) paired++;
+    var single = verses.length - paired;
+    if (el.counts) {
+      el.counts.textContent = verses.length
+        ? verses.length + ' بيت · ' + paired + ' بفاصل · ' + single + ' بلا فاصل'
+        : 'لا يوجد نص بعد';
+    }
+    if (el.hint) {
+      el.hint.textContent = single > 0 ? 'الأسطر بلا = تُنسَّق كشطر واحد' : '';
+      el.hint.className = single > 0 ? 'warn' : '';
+    }
+  }
 
   function render() {
     if (!el.here) return;
@@ -318,8 +393,8 @@
       poet: el.poet.value.replace(/\r\n?/g, '\n').trim()
     });
 
-    var frag = document.createDocumentFragment();
     var model = state.model;
+    var frag = document.createDocumentFragment();
 
     if (model.title) frag.appendChild(line('poem-title', model.title));
     if (model.poet) frag.appendChild(line('poem-poet', model.poet));
@@ -347,26 +422,19 @@
     el.here.appendChild(frag);
     el.output.value = toText(model);
     setStatus('');
+    updateMeta();
   }
 
-  function line(cls, text) {
-    var d = document.createElement('div');
-    d.className = cls;
-    d.textContent = text;
-    return d;
-  }
-
-  function span(cls, text) {
-    var s = document.createElement('span');
-    s.className = cls;
-    s.textContent = text;
-    return s;
-  }
-
-  function setStatus(msg, kind) {
-    if (!el.status) return;
-    el.status.textContent = msg || '';
-    el.status.className = 'status' + (kind ? ' status-' + kind : '');
+  function clearAll() {
+    if (el.subject) el.subject.value = '';
+    if (el.poet) el.poet.value = '';
+    el.poetry.value = '';
+    if (el.separator) el.separator.value = '...';
+    if (el.here) el.here.textContent = '';
+    if (el.output) el.output.value = '';
+    setStatus('');
+    updateMeta();
+    el.poetry.focus();
   }
 
   function copy() {
@@ -388,20 +456,21 @@
     }
   }
 
-  var state = { model: null, measure: null };
-
   function init() {
     el = {
       subject: document.getElementById('subject'),
       poet: document.getElementById('poet'),
       poetry: document.getElementById('poetry'),
       separator: document.getElementById('separator'),
-      layout: document.getElementById('layout'),
-      mode: document.getElementById('mode'),
+      layoutGroup: document.getElementById('layout-group'),
+      modeGroup: document.getElementById('mode-group'),
       here: document.getElementById('here'),
       output: document.getElementById('output'),
       status: document.getElementById('copy-status'),
+      counts: document.getElementById('counts'),
+      hint: document.getElementById('hint'),
       run: document.getElementById('run'),
+      clear: document.getElementById('clear'),
       copy: document.getElementById('copy'),
       probe: document.getElementById('measure-probe')
     };
@@ -411,19 +480,37 @@
 
     el.run.addEventListener('click', render);
     el.copy.addEventListener('click', copy);
-    el.layout.addEventListener('change', render);
-    el.mode.addEventListener('change', render);
-    el.separator.addEventListener('change', render);
+    if (el.clear) el.clear.addEventListener('click', clearAll);
+    if (el.layoutGroup) el.layoutGroup.addEventListener('change', render);
+    if (el.modeGroup) el.modeGroup.addEventListener('change', render);
+    if (el.separator) el.separator.addEventListener('change', render);
 
-    // the probe must use the same font as the preview: both carry .poem-font.
-    // Re-measuring on resize keeps the target width correct after reflow.
-    var timer = null;
-    window.addEventListener('resize', function () {
-      clearTimeout(timer);
-      timer = setTimeout(render, 150);
+    // counts update while typing, without re-justifying on every keystroke
+    el.poetry.addEventListener('input', function () {
+      clearTimeout(state.metaTimer);
+      state.metaTimer = setTimeout(updateMeta, 180);
     });
 
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || e.keyCode === 13)) {
+        e.preventDefault();
+        render();
+      }
+    });
+
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(render, 150);
+    });
+
+    updateMeta();
     render();
+
+    // webfont metrics differ from the fallback: re-measure once it is ready
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { render(); });
+    }
   }
 
   return {
