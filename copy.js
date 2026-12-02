@@ -1,360 +1,446 @@
-                	function copyToClipboard() {
-				    var copyText = document.getElementById("poetryAderlee");
-				    var text = copyText.value;
-				    function copied() {
-				        alert("تم نسخ النص بنجاح: " + text);
-				    }
-				    // Fallback for older browsers / non-secure (http, file://) pages.
-				    function legacyCopy() {
-				        copyText.select();
-				        copyText.setSelectionRange(0, text.length);
-				        var ok = false;
-				        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-				        if (ok) copied();
-				        else alert("تعذّر النسخ تلقائياً، حدّد النص وانسخه يدوياً.");
-				    }
-				    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
-				        navigator.clipboard.writeText(text).then(copied, legacyCopy);
-				    } else {
-				        legacyCopy();
-				    }
-				}
+/*!
+ * Formatting Poetry Verses — justification engine
+ * منسّق أبيات الشعر — محرّك التنسيق
+ *
+ * GPL-3.0 · https://github.com/fahad4x4/Formatting-poetry-verses
+ *
+ * Design notes
+ * ------------
+ * - The core is DOM-free: every width comes from an injected `measure(text)`
+ *   callback, so the same code runs in the browser and under `node --test`.
+ * - The preview and the copied text are both built from one model, so what you
+ *   see is exactly what you copy (no string/HTML round-trip, no innerHTML).
+ * - All measurement is guarded: a failed measurement (0 / NaN width) never
+ *   produces an infinite loop or unbounded recursion, it degrades to
+ *   "leave this hemistich as typed".
+ */
+(function (root, factory) {
+  'use strict';
+  var api = factory();
+  if (typeof module === 'object' && module.exports) {
+    module.exports = api; // node --test
+  } else if (root) {
+    root.PoetryJustifier = api;
+    // kept for backwards compatibility with the previous global API
+    root.doJustify = function () { api.run(); };
+    root.copyToClipboard = function () { api.copy(); };
+    if (root.document) {
+      if (root.document.readyState === 'loading') {
+        root.document.addEventListener('DOMContentLoaded', function () { api.init(); });
+      } else {
+        api.init();
+      }
+    }
+  }
+})(typeof window !== 'undefined' ? window : null, function () {
+  'use strict';
 
-					      var side, side1, side2, spaceWidth, extendWidth, dif, toolfix;
-					      var pType = 0; pLine = 0, pAlign = "center", pUse = 1;
+  var KASHIDA = '\u0640';                       // ـ
+  var ARABIC_LETTER = 'اأإآؤئبتثجحخدذرزسشصضطظعغفقكلمنهويةى';
+  var NO_FORWARD = 'اأإآؤءدذرزوةى';             // letters that do not join forward
+  var ALEF_LIKE = 'اأإآ';
+  var LAM = 'ل';
+  var ALLAH = 'الله';
+  var DIACRITIC = /[\u064B-\u0652\u0670]/;
+  var TITLE_RULE = '--------------';
+  var UNIT_PROBE = 'ش' + KASHIDA + 'ش';
+  var UNIT_PROBE_2 = 'ش' + KASHIDA + KASHIDA + 'ش';
 
-					      var path = window.location.href;
-					      path = path.substr(0, path.lastIndexOf("")+1);
+  /* ------------------------------------------------------------------ *
+   * Input clean-up
+   * ------------------------------------------------------------------ */
 
-					      var let1 = "اأإآؤءدذرزوةى";
-					      var let2 = "اأإآؤئبتثجحخدذرزسشصضطظعغفقكلمنهويةى";
-					      var let3 = "ًٌٍَُِّْ";//""
+  /**
+   * Normalises the raw textarea value: CRLF -> LF, collapse runs of spaces,
+   * drop leading/trailing blank lines, remove kashida the user may have
+   * pasted. `@` and `^` are ordinary characters and are kept.
+   */
+  function cleanInput(raw) {
+    if (typeof raw !== 'string') return '';
+    var text = raw.replace(/\r\n?/g, '\n');
+    text = text.split(KASHIDA).join('');
+    text = text.replace(/[ \t\u00a0]+/g, ' ');
+    text = text.split('\n').map(function (line) { return line.trim(); }).join('\n');
+    return text.replace(/^\n+/, '').replace(/\n+$/, '');
+  }
 
-					//      defaultFont = "lucida grande,tahoma,ms sans serif,verdana,arial,helvetica";
-					      defaultFont = '"lucida grande",tahoma,verdana,arial,sans-serif';
+  /**
+   * Splits one verse on the first `=`. A line without `=` is a single
+   * hemistich (right is null).
+   */
+  function splitVerse(line) {
+    var i = line.indexOf('=');
+    if (i === -1) return { left: line.trim(), right: null };
+    return { left: line.slice(0, i).trim(), right: line.slice(i + 1).trim() };
+  }
 
-					      //poetry
-					      var fname       = '"lucida grande",tahoma,verdana,arial,sans-serif', fsize = 11, fbold = false, fitalic = false, fcolor = "black";
-					      var bkcolor = "", bkimage = "";
-					      var obstyle = "double", obsize=4, obcolor="gray";
-					      var ibchar = "...", ibcolor = "black";
+  function parsePoem(text) {
+    var src = typeof text === 'string' ? text : '';
+    var lines = src.split('\n');
+    var verses = [];
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (line === '') { verses.push({ blank: true, left: '', right: null }); continue; }
+      var v = splitVerse(line);
+      verses.push({ blank: false, left: v.left, right: v.right });
+    }
+    while (verses.length && verses[verses.length - 1].blank) verses.pop();
+    while (verses.length && verses[0].blank) verses.shift();
+    return verses;
+  }
 
-					      //title
-					      var fname2 = '"lucida grande",tahoma,verdana,arial,sans-serif', fsize2 = 11, fbold2 = true, fitalic2 = false, fcolor2 = "black";
-					      var bkcolor2 = "", bkimage2 = "";
-					      var obstyle2 = "double", obsize2=4, obcolor2="gray";
+  /* ------------------------------------------------------------------ *
+   * Kashida positions
+   * ------------------------------------------------------------------ */
 
-					      //poet
-					      var fname3 = '"lucida grande",tahoma,verdana,arial,sans-serif', fsize3 = 11, fbold3 = true, fitalic3 = false, fcolor3 = "black";
-					      var aAlign = "left";
+  /**
+   * Indexes (insertion point *before* that index) where a tatweel may be
+   * inserted. Rules: the previous letter must join forward, the next letter
+   * must be an Arabic letter, lam+alef is never split, and the word «الله» is
+   * left untouched.
+   */
+  function slotPositions(text) {
+    var slots = [];
+    var i = 0;
+    var prev = '';
+    while (i < text.length) {
+      if (text.substr(i, ALLAH.length) === ALLAH) {
+        i += ALLAH.length;
+        prev = '';
+        continue;
+      }
+      var ch = text.charAt(i);
+      if (ARABIC_LETTER.indexOf(ch) !== -1) {
+        if (prev && NO_FORWARD.indexOf(prev) === -1 &&
+            !(prev === LAM && ALEF_LIKE.indexOf(ch) !== -1)) {
+          slots.push(i);
+        }
+        prev = ch;
+      } else {
+        if (!DIACRITIC.test(ch)) prev = '';
+      }
+      i++;
+    }
+    return slots;
+  }
 
-					      var tblPoet             = document.getElementById('tblPoet');
-					      var tblTitle    = document.getElementById('tblTitle');
-					      var tblPoetry   = document.getElementById('tblPoetry');
-					      var here                = document.getElementById('here');
-					      var AderleeCode = document.getElementById('AderleeCode');
-					      var poetryAderlee       = document.getElementById('poetryAderlee');
+  /** Round-robin so the extra kashida / spaces are spread evenly. */
+  function distribute(total, buckets) {
+    var out = [];
+    for (var i = 0; i < buckets; i++) out.push(0);
+    var k = 0;
+    while (total > 0 && buckets > 0) {
+      out[k % buckets]++;
+      k++;
+      total--;
+      if (k > 100000) break; // hard stop; never reachable with sane input
+    }
+    return out;
+  }
 
-					      var testWidth   = document.getElementById('testWidth');
-					      var poetry              = document.getElementById('poetry');
-					      var subject             = document.getElementById('subject');
-					      var poet                = document.getElementById('poet');
+  function insertKashida(text, slots, counts) {
+    var add = {};
+    for (var i = 0; i < slots.length; i++) add[slots[i]] = counts[i];
+    var out = '';
+    for (var j = 0; j < text.length; j++) {
+      if (add[j]) out += new Array(add[j] + 1).join(KASHIDA);
+      out += text.charAt(j);
+    }
+    return out;
+  }
 
-					      for (seli = 1; seli <= 50; seli++) {
-					              var oOption = document.createElement("OPTION");
-					              oOption.innerText = seli;
-					              var oOption = document.createElement("OPTION");
-					              oOption.innerText = seli;
-					      }
+  function spaceGaps(text) {
+    var gaps = 0;
+    for (var i = 0; i < text.length; i++) if (text.charAt(i) === ' ') gaps++;
+    return gaps;
+  }
 
-					      function getColor(t, f) {
-					              var c;
-					              c = showModalDialog("colors.htm","","help:no; status:no; dialogHeight:310px; dialogWidth:750px");
-					              if (c == "-1" || (f == 0 && c == "")) return t;
-					              else return c;
-					      }
+  function insertSpaces(text, counts) {
+    var out = '';
+    var k = 0;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      out += ch;
+      if (ch === ' ') {
+        var extra = counts[k] || 0;
+        k++;
+        out += new Array(extra + 1).join(' ');
+      }
+    }
+    return out;
+  }
 
-					      function trim(t) {
-					              t = t.replace(/^[ ]+/,"");
-					              t = t.replace(/[ ]+$/,"");
-					              return t;
-					      }
+  /* ------------------------------------------------------------------ *
+   * Justification
+   * ------------------------------------------------------------------ */
 
-					      // Renders the few markup tokens this script itself generates (<br>,
-					      // <div align=center>, </div>, the hidden letter-spacing span and &nbsp;)
-					      // as DOM nodes. Everything else -- including all user-typed text, the
-					      // separator, title and poet name -- becomes text nodes, never HTML.
-					      function renderSafe(el, str) {
-					              while (el.firstChild) el.removeChild(el.firstChild);
-					              var re = /<br>|<div align=center>|<\/div>|<span[ ^]style='(font-size:1pt;letter-spacing:(?:normal|[-+0-9.eE]+pt(?:&nbsp;| )?);visibility:hidden;)'><\/span>|&nbsp;/gi;
-					              var parent = el, last = 0, buf = "", m, tok, node;
-					              function flush() {
-					                      if (buf != "") { parent.appendChild(document.createTextNode(buf)); buf = ""; }
-					              }
-					              while ((m = re.exec(str)) !== null) {
-					                      buf += str.substring(last, m.index);
-					                      last = re.lastIndex;
-					                      tok = m[0].toLowerCase();
-					                      if (tok == "&nbsp;") { buf += "\u00a0"; continue; }
-					                      flush();
-					                      if (tok == "<br>") {
-					                              parent.appendChild(document.createElement("br"));
-					                      } else if (tok == "</div>") {
-					                              if (parent != el) parent = parent.parentNode;
-					                      } else if (tok.indexOf("<div") == 0) {
-					                              node = document.createElement("div");
-					                              node.setAttribute("align", "center");
-					                              parent.appendChild(node);
-					                              parent = node;
-					                      } else {
-					                              node = document.createElement("span");
-					                              node.setAttribute("style", m[1].replace(/&nbsp;/gi, "\u00a0"));
-					                              parent.appendChild(node);
-					                      }
-					              }
-					              buf += str.substring(last);
-					              flush();
-					      }
+  function positive(n) { return typeof n === 'number' && isFinite(n) && n > 0; }
 
-					      function textWidth(t) {
-					              renderSafe(testWidth, t.replace(/ /gi, "&nbsp;"));
-					              return ((testWidth.clientWidth - 2) * 0.75);
-					      }
+  function padByKashida(text, target, base, measure) {
+    var slots = slotPositions(text);
+    if (!slots.length) return null;
+    var unit = measure(UNIT_PROBE_2) - measure(UNIT_PROBE);
+    if (!positive(unit)) return null;
+    var count = Math.round((target - base) / unit);
+    if (!isFinite(count) || count <= 0) return null;
+    var out = insertKashida(text, slots, distribute(count, slots.length));
+    return { text: out, width: measure(out) };
+  }
 
-					      function strReplace(t, s1, s2, c) {
-					              var i = 0, len1 = s1.length; len2 = s2.length;
-					              while (1) {
-					                      i = t.indexOf(s1, i);
-					                      if (i == -1) break;
-					                      else {
-					                              t = t.substr(0, i) + s2 + t.substr(i+len1);
-					                              i += len2;
-					                              if (--c == 0) break;
-					                      }
-					              }
-					              return t
-					      }
+  function padBySpace(text, target, base, measure) {
+    var gaps = spaceGaps(text);
+    if (!gaps) return null;
+    var unit = measure('ش  ش') - measure('ش ش');
+    if (!positive(unit)) return null;
+    var count = Math.round((target - base) / unit);
+    if (!isFinite(count) || count <= 0) return null;
+    var out = insertSpaces(text, distribute(count, gaps));
+    return { text: out, width: measure(out) };
+  }
 
-					      function count(str, ch) {
-					              var c = 0;
-					              for (var i = 0; i < str.length; i++) c += (str.charAt(i) == ch);
-					              return c;
-					      }
+  /**
+   * Stretches one hemistich to `target`. Returns { text, width } and never
+   * throws: on any measurement problem the hemistich is returned unchanged.
+   */
+  function justifyText(text, target, measure, mode) {
+    var base = measure(text);
+    if (!positive(base) || !positive(target) || target <= base) {
+      return { text: text, width: base };
+    }
+    var result = null;
+    if (mode === 'space') {
+      result = padBySpace(text, target, base, measure);
+    } else {
+      result = padByKashida(text, target, base, measure);
+      // a hemistich with no joinable letters (a single word of one letter, or
+      // Latin text) still benefits from wider word gaps
+      if (!result) result = padBySpace(text, target, base, measure);
+    }
+    return result || { text: text, width: base };
+  }
 
-					      function space(n) {
-					              if (n <= 1) return " ";
-					              return  " " + space( n - 1);
-					      }
+  /**
+   * Builds the whole document model.
+   * opts: { measure, mode: 'extend'|'space', separator, layout }
+   */
+  function buildModel(poemText, opts) {
+    var measure = opts.measure;
+    var mode = opts.mode === 'space' ? 'space' : 'extend';
+    var verses = parsePoem(poemText);
+    var widest = 0;
+    var i, v;
 
-					      function createExtend(t) {
-					              var alef = "اأإآ";
-					              var s = "";
-					              var befor = "", ch = "";
-					              t = t.replace(/الله/g,"@");
-					              for (i = 0; i < t.length; i++) {
-					                      ch = t.charAt(i);
-					                      if (let2.indexOf(ch.charAt(0)) != -1 || ch.charAt(0) == "ء") {
-					                              if (befor != "") {
-					                                      if (let1.indexOf(befor.charAt(0)) == -1 && let2.indexOf(ch.charAt(0)) != -1 && (befor.charAt(0) != "ل" || alef.indexOf(ch.charAt(0)) == -1)) s += "^";
-					                              }
-					                              befor = ch;
-					                              s += ch;
-					                      } else {
-					                              s += ch;
-					                              if (let3.indexOf(ch.charAt(0)) == -1) befor = "";
-					                      }
-					              }
-					              s = s.replace(/@/g,"الله");
-					              return s;
-					      }
+    for (i = 0; i < verses.length; i++) {
+      v = verses[i];
+      if (v.blank) continue;
+      v.leftWidth = v.left ? measure(v.left) : 0;
+      v.rightWidth = v.right ? measure(v.right) : 0;
+      if (v.left && positive(v.leftWidth) && v.leftWidth > widest) widest = v.leftWidth;
+      if (v.right && positive(v.rightWidth) && v.rightWidth > widest) widest = v.rightWidth;
+    }
 
-					      function extend(n) {
-					              if (n <= 1) return "ـ";
-					              return  "ـ" + extend(n-1);
-					      }
+    for (i = 0; i < verses.length; i++) {
+      v = verses[i];
+      if (v.blank) continue;
+      var l = justifyText(v.left, widest, measure, mode);
+      var r = v.right === null ? { text: '', width: 0 } : justifyText(v.right, widest, measure, mode);
+      v.leftOut = l.text;
+      v.rightOut = r.text;
+      v.leftOutWidth = l.width;
+      v.rightOutWidth = r.width;
+    }
 
-					      function justifyBYextend(t, w) {
-					              var ex = 0, i, d, n, p, m;
-					              t = createExtend(t);
-					              ex = count(t, "^");
-					              if (ex == 0) return t;
-					              d = Math.floor((w - textWidth(t.replace(/\^/g,""))) / extendWidth);
-					              t = t.split(" ");
-					              n = 0;
-					              for (i = 0; i < t.length; i++) n += (t[i].indexOf("^") != -1);
-					              p = Math.floor(d / n);
-					              m = d % n;
-					              for (i = 0; i < t.length; i++) {
-					                      ex = count(t[i], "^");
-					                      if (ex == 0) continue;
-					                      d = p + (m-- > 0);
-					                      n = Math.floor(d / ex);
-					                      if (n > 0) t[i] = t[i].replace(/\^/g, "^" + extend(n));
-					                      if (d % ex > 0) t[i] = strReplace(t[i], "^", extend(1), d % ex);
-					              }
-					              t = t.join(" ");
-					              t = t.replace(/\^/g, "");
-					              return t;
-					      }
+    return {
+      verses: verses,
+      target: widest,
+      mode: mode,
+      layout: opts.layout === 'one' ? 'one' : 'two',
+      separator: opts.separator == null ? '...' : String(opts.separator),
+      title: opts.title || '',
+      poet: opts.poet || ''
+    };
+  }
 
-					      function justifyBYspace(t, w, dir) {
-					              var sp = 0, i, d, tw, n;
-					              sp = count(t, " ");
-					              if (sp != 0) {
-					                      d = Math.floor((w - textWidth(t)) / spaceWidth);
-					                      n = Math.floor(d / sp);
-					                      if (n > 0) t = t.replace(/ /g, space(n + 1));
-					                      if (d % sp > 0) t = strReplace(t, space(n + 1), space(n + 2), d % sp);
-					              }
-					              tw = w - textWidth(t);
-					              if (tw > 0) {
-					                      i = t.lastIndexOf(" ");
-					                      if (i == -1) {
-					                              if (dir == 0) return t;
-					                              else i = ((dir==2)?-1:t.length-1);
-					                      }
-					                      tw -= dif;
-					                      t = t.substr(0, i+1) + toolfix.replace(/letter-spacing:normal/,"letter-spacing:"+tw+"pt ") + t.substr(i+1);
-					              }
-					              return t;
-					      }
+  /* ------------------------------------------------------------------ *
+   * Text output (what the Copy button puts on the clipboard)
+   * ------------------------------------------------------------------ */
 
-					      function justify(t, w, dir) {
-					              if (pUse == 1) t = justifyBYextend(t, w);
-					              return justifyBYspace(t, w, dir);
-					      }
+  function toText(model) {
+    var lines = [];
+    if (model.title) lines.push(model.title, TITLE_RULE);
+    if (model.poet) lines.push(model.poet, TITLE_RULE);
 
-					      function doJustify () {
-					              var L, R, MTW, i, j, cr, txt;
-					              toolfix = "<span style='font-size:1pt;letter-spacing:normal;visibility:hidden;'><\/span>";
-					              renderSafe(testWidth, toolfix);
-					              dif = (testWidth.clientWidth - 2) * 0.75;
-					              toolfix = toolfix.replace(/ /g,"^");
-					              testWidth.style.font = (fitalic?"italic":"normal")+" normal "+(fbold?"bold ":"normal ")+fsize+"pt "+fname+","+defaultFont;
-					              txt = poetry.value;
-					              txt = txt.replace(/[\^@ـ]/g,"");
-					              txt = txt.replace(/[ ]+/g," ");
-					              txt = txt.replace(/^[\r\n]+/,"");
-					              txt = txt.replace(/[\r\n]+$/,"");
-					              txt = txt.replace(/\r/g,"");
-					              txt = txt.replace(/[ ]*\n[ ]*/g,"\n");
-					              txt = txt.replace(/[ ]*=[ ]*/g,"=");
-					              txt = trim(txt);
-					              poetry.value = txt.replace(/=/g," = ");
-					              txt += "\n";
-					              extendWidth = textWidth("ش" + "ــ" + "ش");
-					              extendWidth -= textWidth("ش" + "ـ" + "ش");
-					              spaceWidth = textWidth("ش" + "&nbsp;&nbsp;" + "ش");
-					              spaceWidth -= textWidth("ش" + "&nbsp;" + "ش");
-					              var nbsp = "";
-					              while (1) {
-					                      nbsp += "&nbsp;";
-					                      if (textWidth(nbsp) > 12) break;
-					              }
-					              cr = 0;
-					              j = 0;
-					              MTW = textWidth(txt.replace(/\n/g,"<br>").replace(/=/g,"<br>"));
-					              side = "";
-					              cr = 0;
-					              j = 0;
-					              var sn = 0;
-					              while (1) {
-					                      cr = txt.indexOf("\n", cr);
-					                      if (cr == -1) break;
-					                      if (txt.substring(j, cr) != "") {
-					                              i = txt.indexOf("=", j);
-					                              if (i == -1 || i > cr) i = cr; //no '=' in this line
-					                              L = txt.substring(j, i);
-					                              L = justify(L, MTW, ((i==cr)?0:1));
-					                              L = L.replace(/ /g, "&nbsp;");
-					                              L = L.replace(/\^/g, " ");
-					                              R = txt.substring(i+1, cr);
-					                              R = justify(R, MTW, 2);
-					                              R = R.replace(/ /g, "&nbsp;");
-					                              R = R.replace(/\^/g, " ");
-					                              if (pType == 0) {
-					                                      if (i != cr) side += L + nbsp + ibchar + nbsp + R + "<br>";
-					                                      else side += "<div align=center>" + L + "<\/div>";
-					                              } else if (pType == 1) {
-					                                      side += L + "<br>";
-					                                      if (i != cr) {
-					                                              side += R + "<br>";
-					                                              side += "<br>";
-					                                      }
-					                              }
-					                      } else {
-					                              side += "<br>";
-					                      }
-					                      cr += 1;
-					                      j = cr;
-					              }
-					              side = side.replace(/(<br>)+$/i, "");
-					              return ToHTML();
-					      }
+    for (var i = 0; i < model.verses.length; i++) {
+      var v = model.verses[i];
+      if (v.blank) { lines.push(''); continue; }
+      if (model.layout === 'one') {
+        if (v.leftOut) lines.push(v.leftOut);
+        if (v.rightOut) lines.push(v.rightOut);
+        if (v.rightOut || v.leftOut) lines.push('');
+      } else if (v.rightOut) {
+        lines.push(v.leftOut + ' ' + model.separator + ' ' + v.rightOut);
+      } else if (v.leftOut) {
+        lines.push(v.leftOut);
+      }
+    }
+    while (lines.length && lines[lines.length - 1] === '') lines.pop();
+    return lines.join('\n');
+  }
 
-					      function ToHTML() {
-					              var poetstyle, titlestyle, poetrystyle, middlestyle="";
-					              poetstyle = "font:"+(fitalic3?"italic":"normal") + " normal " + (fbold3?"bold ":"normal ") + fsize3 + "pt " + fname3;
-					              poetstyle += "; color:" + fcolor3;
-					              titlestyle = "; font:"+(fitalic2?"italic":"normal") + " normal " + (fbold2?"bold ":"normal ") + fsize2 + "pt " + fname2;
-					              titlestyle += "; color:" + fcolor2;
-					              titlestyle += "; background-image:url(" + bkimage2 + "); background-color:" + bkcolor2;
-					              titlestyle += "; border:"+ obsize2 +"px " + obstyle2 +" " + obcolor2;
-					              poetrystyle = "font:"+(fitalic?"italic":"normal") + " normal " + (fbold?"bold ":"normal ") + fsize + "pt " + fname;
-					              poetrystyle += "; color:" + fcolor;
-					              poetrystyle += "; background-image:url(" + bkimage + "); background-color:" + bkcolor;
-					              poetrystyle += "; border:" + obsize +"px " + obstyle +" " + obcolor;
-					              poetrystyle += "; line-height:" + ((pLine==0)?"200%":"350%");
-					              middlestyle = "color:" + ibcolor;
-					              HTML = "<table cellspacing='20' cellpadding='0' dir='rtl' border='0' width='0' style='" + poetrystyle + "'>";
-					              if (trim(subject.value) || trim(poet.value)) {
-					                      HTML += "<tr><td align='center' style='" + titlestyle + "' nowrap>" + subject.value.replace(/\n/gi,"<br>");
-					                      if (trim(poet.value) != "") HTML += "<div align='" + aAlign + "' style='" + poetstyle + "'>&nbsp;" + poet.value + "&nbsp;<\/div>";
-					                      HTML += "<\/td><\/tr>";
-					              }
-					              HTML += "<tr>";
-					              HTML += "<td width=0 align=center valign=top nowrap>" + side + "<\/td>";
-					              HTML += "<\/tr><\/table>";
+  /* ------------------------------------------------------------------ *
+   * Browser wiring
+   * ------------------------------------------------------------------ */
 
-					              HTML2 = "";
-					              if (trim(subject.value) || trim(poet.value)) {
-					                      if (trim(subject.value) != "") HTML2 += "" + subject.value + "\n--------------\n";
-					                      if (trim(poet.value) != "") HTML2 += "" + poet.value + "\n--------------\n";
-					                      HTML2 += "";
-					              }
-					              HTML2 += "";
-					              HTML2 += "" + side + "";
-					              HTML2 += "";
+  var el = {};
+  var observer = null;
 
-					              here.align = pAlign;
+  function measureFactory(probe) {
+    return function measure(text) {
+      if (!probe) return 0;
+      probe.textContent = text == null ? '' : String(text);
+      var w = probe.getBoundingClientRect ? probe.getBoundingClientRect().width : 0;
+      if (!w) w = probe.clientWidth || 0;
+      return w;
+    };
+  }
 
-					      //      here.style.fontFamily           = '"lucida grande",tahoma,verdana,arial,sans-serif';
-					              here.style.fontFamily           = fname;
-					              here.style.fontSize                     = fsize;
-					      //      here.style.fontSize                     = "11px";
-					              here.style.lineHeight           = "14.0833px";
-					              here.style.verticalAlign        = "baseline";
-					              here.style.textAlign            = "right";
-					              here.style.color                        = "#333333";
-					              here.style.backgroundColor      = "#F4F5F7";
-					              here.style.fontWeight           = "400";
-					              here.style.fontStyle            = "normal";
-					              here.style.direction            = "rtl";
-					              here.style.padding                      = "4px";
-					              renderSafe(here, HTML2.replace(/\n/gi,'<br>'));
-					              poetryAderlee.value = HTML2.replace(/<br>/gi,'\r\n').replace(/&nbsp;/gi,' ').replace(/<\/?s[^>]+>/gi,'').replace(/<di[^>]+>/gi,'').replace(/<\/di[^>]+>/gi,'\n');
-					              poetryAderlee.value = trim(poetryAderlee.value);
-					      //      poetryAderlee.style.font                        = "" + fsize + " " + fname + " " + (fbold?"bold ":"normal") + " " + (fitalic?"italic":"normal");
-					      //      poetryAderlee.style.fontFamily          = fname;
-					              poetryAderlee.style.fontFamily          = '"lucida grande",tahoma,verdana,arial,sans-serif';
-					      //      poetryAderlee.style.fontSize            = fsize;
-					              poetryAderlee.style.fontSize            = "11px";
-					              poetryAderlee.style.lineHeight          = "14.0833px";
-					              poetryAderlee.style.verticalAlign       = "baseline";
-					              poetryAderlee.style.textAlign           = "right";
-					              poetryAderlee.style.color                       = "#333333";
-					              poetryAderlee.style.fontWeight          = "400";
-					              poetryAderlee.style.fontStyle           = "normal";
-					              poetryAderlee.style.direction           = "rtl";
-					              AderleeCode.style.display                       = 'block';
-					      }
+  function currentMode() { return el.mode && el.mode.value === 'space' ? 'space' : 'extend'; }
+  function currentLayout() { return el.layout && el.layout.value === 'one' ? 'one' : 'two'; }
+
+  function render() {
+    if (!el.here) return;
+    state.model = buildModel(cleanInput(el.poetry.value), {
+      measure: state.measure,
+      mode: currentMode(),
+      layout: currentLayout(),
+      separator: el.separator.value,
+      title: el.subject.value.replace(/\r\n?/g, '\n').trim(),
+      poet: el.poet.value.replace(/\r\n?/g, '\n').trim()
+    });
+
+    var frag = document.createDocumentFragment();
+    var model = state.model;
+
+    if (model.title) frag.appendChild(line('poem-title', model.title));
+    if (model.poet) frag.appendChild(line('poem-poet', model.poet));
+
+    for (var i = 0; i < model.verses.length; i++) {
+      var v = model.verses[i];
+      if (v.blank) { frag.appendChild(line('verse verse-blank', '')); continue; }
+      if (model.layout === 'one') {
+        if (v.leftOut) frag.appendChild(line('verse', v.leftOut));
+        if (v.rightOut) frag.appendChild(line('verse', v.rightOut));
+        frag.appendChild(line('verse verse-blank', ''));
+      } else if (v.rightOut) {
+        var row = document.createElement('div');
+        row.className = 'verse';
+        row.appendChild(span('hemistich', v.leftOut));
+        row.appendChild(span('separator', model.separator));
+        row.appendChild(span('hemistich', v.rightOut));
+        frag.appendChild(row);
+      } else {
+        frag.appendChild(line('verse verse-single', v.leftOut));
+      }
+    }
+
+    el.here.textContent = '';
+    el.here.appendChild(frag);
+    el.output.value = toText(model);
+    setStatus('');
+  }
+
+  function line(cls, text) {
+    var d = document.createElement('div');
+    d.className = cls;
+    d.textContent = text;
+    return d;
+  }
+
+  function span(cls, text) {
+    var s = document.createElement('span');
+    s.className = cls;
+    s.textContent = text;
+    return s;
+  }
+
+  function setStatus(msg, kind) {
+    if (!el.status) return;
+    el.status.textContent = msg || '';
+    el.status.className = 'status' + (kind ? ' status-' + kind : '');
+  }
+
+  function copy() {
+    var text = el.output.value;
+    if (!text) { setStatus('لا يوجد نص لنسخه بعد تنفيذ التنسيق.', 'warn'); return; }
+    function ok() { setStatus('تم نسخ النص إلى الحافظة.', 'ok'); }
+    function fallback() {
+      el.output.focus();
+      el.output.select();
+      var done = false;
+      try { done = document.execCommand('copy'); } catch (e) { done = false; }
+      if (done) ok();
+      else setStatus('تعذّر النسخ تلقائياً؛ حُدّد النص، فانسخه يدوياً.', 'warn');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(ok, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  var state = { model: null, measure: null };
+
+  function init() {
+    el = {
+      subject: document.getElementById('subject'),
+      poet: document.getElementById('poet'),
+      poetry: document.getElementById('poetry'),
+      separator: document.getElementById('separator'),
+      layout: document.getElementById('layout'),
+      mode: document.getElementById('mode'),
+      here: document.getElementById('here'),
+      output: document.getElementById('output'),
+      status: document.getElementById('copy-status'),
+      run: document.getElementById('run'),
+      copy: document.getElementById('copy'),
+      probe: document.getElementById('measure-probe')
+    };
+    if (!el.poetry || !el.here) return;
+
+    state.measure = measureFactory(el.probe);
+
+    el.run.addEventListener('click', render);
+    el.copy.addEventListener('click', copy);
+    el.layout.addEventListener('change', render);
+    el.mode.addEventListener('change', render);
+    el.separator.addEventListener('change', render);
+
+    // the probe must use the same font as the preview: both carry .poem-font.
+    // Re-measuring on resize keeps the target width correct after reflow.
+    var timer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(timer);
+      timer = setTimeout(render, 150);
+    });
+
+    render();
+  }
+
+  return {
+    init: init,
+    run: render,
+    copy: copy,
+    cleanInput: cleanInput,
+    splitVerse: splitVerse,
+    parsePoem: parsePoem,
+    slotPositions: slotPositions,
+    distribute: distribute,
+    insertKashida: insertKashida,
+    insertSpaces: insertSpaces,
+    justifyText: justifyText,
+    buildModel: buildModel,
+    toText: toText,
+    KASHIDA: KASHIDA,
+    TITLE_RULE: TITLE_RULE
+  };
+});
