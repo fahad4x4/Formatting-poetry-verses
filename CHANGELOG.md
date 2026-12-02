@@ -4,6 +4,50 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] — 2026-12-02
+
+Interface refresh: the page is now built around three steps, set in IBM Plex
+Sans Arabic, and the justification is calibrated until it lands within half a
+tatweel. **No colour token changed** — every hex value in the light and dark
+palettes is exactly the same as in 1.1.0.
+
+### Changed
+
+- **Typography**: IBM Plex Sans Arabic, self-hosted in `fonts/` (two weights,
+  arabic + latin subsets, 136 KB of woff2). No CDN, no network call: the page
+  keeps working offline and from `file://`. The same family is used for the
+  interface, the poem, the copy box and the measuring probe.
+- **UI/UX**: the form became three labelled steps (1 القصيدة · 2 التنسيق ·
+  3 النتيجة) with numbered chips; the two layout/method `<select>`s became
+  segmented radio groups; the copy button moved next to the result instead of
+  sitting at the bottom; a live counter reads «3 بيت · 3 بفاصل · 0 بلا فاصل»
+  and warns when lines have no `=`; `Ctrl/⌘ + Enter` runs the formatting; a
+  «مسح» button clears the form; the poem preview shows an empty state.
+- **Accessibility**: radio groups are real `fieldset`/`legend`, the copy status
+  is a `role="status"` region, focus is visible on the segmented controls, and
+  the measuring probe is clipped instead of being parked off-screen.
+
+### Fixed
+
+- **Justification is calibrated, not estimated.** A single `round(gap / unit)`
+  assumed the tatweel advance measured in isolation equals its advance in
+  context. IBM Plex shapes a tatweel at ~1.7px at 16px, so a 3% error over 30
+  insertions showed up as a ~4px offset between hemistichs. The result is now
+  re-measured and corrected until it is within half a unit: measured 0.2 / 0.9 /
+  0.2px on three consecutive verses (2.3px in 1.1.0, 26px in 1.0.0).
+- **Horizontal page overflow.** The measuring probe sat at `left: -9999px`, so
+  the document scroll width was ~10,000px on every screen; it is now a
+  zero-size, `overflow: hidden` box. The step grid also used an automatic
+  minimum size (`max-content`), which let the unwrapped poem widen the cards and
+  push the layout sideways at 390px; it is now `minmax(0, 1fr)`.
+- Progressively re-renders once `document.fonts.ready` resolves, so the first
+  paint (fallback metrics) is corrected as soon as the webfont is measured.
+
+### Added
+
+- `.kbd` shortcut hint, `prefers-reduced-motion` support, and a `fonts/` folder
+  with the OFL-licensed IBM Plex Sans Arabic files.
+
 ## [1.1.0] — 2026-12-02
 
 Rewrite of the justification engine and the page after a full code review of

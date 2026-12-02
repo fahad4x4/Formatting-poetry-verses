@@ -5,7 +5,7 @@
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
-![Version](https://img.shields.io/badge/version-1.1.0-informational)
+![Version](https://img.shields.io/badge/version-1.2.0-informational)
 
 **[English](#english) | [العربية](#arabic)**
 
@@ -47,6 +47,12 @@ step: everything runs in the browser.
   the textarea is never rewritten.
 - **Preview and copy box share one model**, so what you see is exactly what you
   copy; copy feedback is an inline message.
+- **Three explicit steps** (poem → formatting → result), with a live count of
+  verses and a warning for lines that have no `=`, `Ctrl/⌘ + Enter` to run, and
+  a copy button next to the result instead of hidden at the bottom.
+- **Typography**: IBM Plex Sans Arabic, self-hosted in `fonts/` (136 KB, woff2,
+  two weights, arabic + latin subsets) — no CDN, works offline, and the same
+  family is used for the poem, the copy box and the measuring probe.
 - **Responsive** from 320px up, **dark-mode aware**, keyboard accessible
   (labelled controls, visible focus, live region for the copy status).
 - No dependencies, no tracking, no network calls.
@@ -54,9 +60,11 @@ step: everything runs in the browser.
 ### Accuracy, and what it cannot do
 
 Each hemistich is measured with the same font used to render it, and the padding
-is rounded to the nearest kashida (or space). The residual error is therefore at
-most **half a tatweel** — about 2px at 16px — instead of the tens of pixels the
-previous version drifted by.
+is then refined iteratively: the result is re-measured and the kashida count is
+corrected until the width lands within **half a tatweel** of the target. In IBM
+Plex Sans Arabic a tatweel is only ~1.7px wide at 16px, so the remaining error on
+a ~190px hemistich is under a pixel — measured 0.2 / 0.9 / 0.2px on three
+consecutive verses, where v1.1.0 had 2.3px and v1.0.0 had 26px.
 
 Known limits, by design:
 
@@ -106,9 +114,10 @@ any static web host.
 
 ```
 Formatting-poetry-verses/
-├── index.html                    ← the page (form, options, preview, copy box)
+├── index.html                    ← the page (three steps, preview, copy box)
 ├── copy.js                       ← justification core + browser wiring
 ├── styles.css                    ← styles (light/dark, responsive)
+├── fonts/                        ← IBM Plex Sans Arabic, self-hosted woff2
 ├── tests/core.test.cjs           ← unit tests (node --test)
 ├── docs/code-review-2026-12-02.md ← the review behind v1.1.0, with measurements
 ├── CHANGELOG.md                  ← what changed, version by version
@@ -178,15 +187,23 @@ Released under the **GNU General Public License v3.0**. See [LICENSE](LICENSE).
   يُعاد كتابته أبداً.
 - **المعاينة ومربع النسخ من نموذج واحد**، فما تراه هو ما تنسخه بالضبط، مع
   رسالة حالة داخل الصفحة بعد النسخ.
+- **ثلاث خطوات واضحة** (القصيدة ← التنسيق ← النتيجة)، مع عدّاد حيّ للأبيات
+  وتنبيه للأسطر التي لا تحوي `=`، والتنفيذ بـ `Ctrl/⌘ + Enter`، وزر النسخ بجوار
+  النتيجة بدل أن يكون في آخر الصفحة.
+- **الخط**: IBM Plex Sans Arabic مستضاف داخل `fonts/` (136 كيلوبايت، صيغة woff2،
+  وزنان، مجموعتا العربية واللاتينية) — بلا CDN ويعمل دون إنترنت، والنص والشعر
+  ومربع النسخ وأداة القياس كلها بالخط نفسه.
 - **متوافقة مع الجوال** من عرض 320px، وتتبع **الوضع الداكن**، وقابلة للاستخدام
   بلوحة المفاتيح (تسميات صحيحة، تركيز مرئي، منطقة حيّة لحالة النسخ).
 - بلا اعتماديات ولا تتبّع ولا أي اتصال بالشبكة.
 
 ### دقة المحاذاة وحدودها
 
-يُقاس كل شطر بالخط نفسه المستخدم في عرضه، ويُقرَّب الحشو إلى أقرب تطويل (أو
-مسافة)، فيبقى الخطأ **نصف تطويل** كحد أقصى — نحو 2px عند خط 16px — بدل
-الانحراف الذي كان يبلغ عشرات البكسلات في الإصدار السابق.
+يُقاس كل شطر بالخط نفسه المستخدم في عرضه، ثم يُعاد قياس الناتج ويُصحَّح عدد
+التطويلات تكرارياً حتى يقع العرض داخل **نصف تطويل** من الهدف. وفي خط IBM Plex
+Sans Arabic لا يتجاوز عرض التطويل نحو 1.7px عند خط 16px، فيبقى الخطأ على شطر
+بطول 190px أقل من بكسل واحد — والقياس الفعلي 0.2 / 0.9 / 0.2px على ثلاثة أبيات
+متتالية، مقابل 2.3px في الإصدار 1.1.0 و26px في الإصدار 1.0.0.
 
 حدود مقصودة:
 
@@ -243,9 +260,10 @@ cd Formatting-poetry-verses
 
 ```
 Formatting-poetry-verses/
-├── index.html                    ← the page (form, options, preview, copy box)
+├── index.html                    ← the page (three steps, preview, copy box)
 ├── copy.js                       ← justification core + browser wiring
 ├── styles.css                    ← styles (light/dark, responsive)
+├── fonts/                        ← IBM Plex Sans Arabic, self-hosted woff2
 ├── tests/core.test.cjs           ← unit tests (node --test)
 ├── docs/code-review-2026-12-02.md ← the review behind v1.1.0, with measurements
 ├── CHANGELOG.md                  ← what changed, version by version

@@ -1,6 +1,6 @@
 {
   "name": "formatting-poetry-verses",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "منسّق أبيات الشعر — Arabic poetry justification tool (static page, no build step)",
   "scripts": {
