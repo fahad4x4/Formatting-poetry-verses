@@ -82,7 +82,6 @@ Known limits, by design:
 
 - Any modern web browser.
 - No installation, server, or dependencies.
-- Node.js 20+ only if you want to run the tests.
 
 ### Installation
 
@@ -118,29 +117,13 @@ Formatting-poetry-verses/
 ├── copy.js                       ← justification core + browser wiring
 ├── styles.css                    ← styles (light/dark, responsive)
 ├── fonts/                        ← IBM Plex Sans Arabic, self-hosted woff2
-├── tests/core.test.cjs           ← unit tests (node --test)
-├── docs/code-review-2026-12-02.md ← the review behind v1.1.0, with measurements
-├── CHANGELOG.md                  ← what changed, version by version
-├── .github/workflows/test.yml    ← CI: runs the tests on Node 20 and 22
-├── package.json                  ← test script only (no dependencies)
 ├── LICENSE                       ← GNU GPL v3
 └── README.md
 ```
 
 `copy.js` is a DOM-free core (`cleanInput`, `parsePoem`, `slotPositions`,
 `justifyText`, `buildModel`, `toText`) that receives a `measure(text)` callback;
-the browser layer only wires the DOM to it. That is what makes the tests
-possible without a browser.
-
-### Testing
-
-```bash
-node --test
-```
-
-23 tests: the kashida placement rules (compared against the previous algorithm
-on a 31-word corpus), input parsing, the half-tatweel tolerance, degraded
-measurement (`0`, `NaN`, constant width), the model, and the plain-text output.
+the browser layer only wires the DOM to it — no dependencies, no build step.
 
 ### License
 
@@ -219,7 +202,6 @@ Sans Arabic لا يتجاوز عرض التطويل نحو 1.7px عند خط 16p
 
 - أي متصفح ويب حديث.
 - لا حاجة إلى تثبيت أو خادم أو اعتماديات.
-- Node.js 20 فأحدث لتشغيل الاختبارات فقط.
 
 ### التثبيت
 
@@ -264,11 +246,6 @@ Formatting-poetry-verses/
 ├── copy.js                       ← justification core + browser wiring
 ├── styles.css                    ← styles (light/dark, responsive)
 ├── fonts/                        ← IBM Plex Sans Arabic, self-hosted woff2
-├── tests/core.test.cjs           ← unit tests (node --test)
-├── docs/code-review-2026-12-02.md ← the review behind v1.1.0, with measurements
-├── CHANGELOG.md                  ← what changed, version by version
-├── .github/workflows/test.yml    ← CI: runs the tests on Node 20 and 22
-├── package.json                  ← test script only (no dependencies)
 ├── LICENSE                       ← GNU GPL v3
 └── README.md
 ```
@@ -277,21 +254,7 @@ Formatting-poetry-verses/
 
 ملف `copy.js` نواة لا تعرف DOM (`cleanInput` و`parsePoem` و`slotPositions`
 و`justifyText` و`buildModel` و`toText`) تتلقى دالة `measure(text)` للقياس،
-وطبقة المتصفح تربط الواجهة بها فقط. ولهذا تعمل الاختبارات دون متصفح.
-
-### الاختبارات
-
-<div dir="ltr">
-
-```bash
-node --test
-```
-
-</div>
-
-23 اختباراً: قواعد مواضع التطويل (مقارنةً بالخوارزمية السابقة على 31 كلمة)،
-وتحليل المدخلات، وهامش نصف التطويل، وفشل القياس (`0` و`NaN` وعرض ثابت)،
-والنموذج، والنص الناتج.
+وطبقة المتصفح تربط الواجهة بها فقط — بلا اعتماديات ولا خطوات بناء.
 
 ### الرخصة
 

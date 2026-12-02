@@ -7,7 +7,8 @@
  * Design notes
  * ------------
  * - The core is DOM-free: every width comes from an injected `measure(text)`
- *   callback, so the same code runs in the browser and under `node --test`.
+ *   callback, so the maths stays independent of the DOM and easy to reason
+ *   about or unit-test outside the browser.
  * - The preview and the copied text are both built from one model, so what you
  *   see is exactly what you copy (no string/HTML round-trip, no innerHTML).
  * - All measurement is guarded: a failed measurement (0 / NaN width) never
@@ -18,7 +19,7 @@
   'use strict';
   var api = factory();
   if (typeof module === 'object' && module.exports) {
-    module.exports = api; // node --test
+    module.exports = api; // for hosts that load this file as CommonJS
   } else if (root) {
     root.PoetryJustifier = api;
     // kept for backwards compatibility with the previous global API
