@@ -215,7 +215,6 @@ body {
 
 label { display: block; font-weight: 600; margin-bottom: 6px; }
 
-label .opt { font-weight: 400; color: var(--ink-soft); font-size: 0.88em; }
 
 textarea,
 input[type="text"] {
@@ -417,22 +416,9 @@ button.ghost { color: var(--ink-soft); }
   line-height: 2;
 }
 
-.hint-inline { color: var(--ink-soft); }
 
 /* ------------------------------------------------------------- utilities */
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
 
 /* Measuring probe. It must stay laid out (visibility, not display) so it has a
  * real width, but it must not extend the page: a zero-size overflow:hidden box
